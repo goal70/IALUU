@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mi Generador IA</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #1a1d27;
+    --border: #2a2e3a;
+    --text: #e8e8ec;
+    --muted: #9598a6;
+    --accent: #7c5cff;
+    --accent-hover: #6a47f0;
+    --danger: #ff5c5c;
+    --success: #4cd98a;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f5f5f8;
+      --panel: #ffffff;
+      --border: #e0e0e6;
+      --text: #1a1a1f;
+      --muted: #6b6b76;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .wrap {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 24px 16px 60px;
+  }
+  h1 {
+    font-size: 1.4rem;
+    margin-bottom: 4px;
+  }
+  .sub {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-bottom: 20px;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  label {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+    margin-top: 14px;
+  }
+  label:first-child { margin-top: 0; }
+  input[type="text"], input[type="password"], input[type="number"], textarea, select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 0.9rem;
+    font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 70px; }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 18px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    width: 100%;
+    margin-top: 18px;
+  }
+  button:hover { background: var(--accent-hover); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .energy-bar-bg {
+    background: var(--border);
+    border-radius: 20px;
+    height: 10px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .energy-bar-fill {
+    background: var(--success);
+    height: 100%;
+    transition: width 0.3s;
+  }
+  .energy-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .thumb-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .thumb-row img {
+    max-width: 100%;
+    width: 100%;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .status {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 10px;
+    min-height: 1.2em;
+  }
+  .status.error { color: var(--danger); }
+  #gate {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    padding: 20px;
+    z-index: 10;
+  }
+  #gate .panel { width: 100%; max-width: 320px; }
+  .hidden { display: none !important; }
+  .file-drop {
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  #refImgPreview { max-width: 100px; border-radius: 8px; margin-top: 8px; }
+  small.hint { color: var(--muted); font-size: 0.72rem; }
+</style>
+</head>
+<body>
+
+<!-- Pantalla de acceso simple -->
+<div id="gate">
+  <div class="panel">
+    <h1>🔒 Acceso</h1>
+    <label>Clave de acceso</label>
+    <input type="password" id="accessKeyInput" placeholder="Tu clave" />
+    <button id="unlockBtn">Entrar</button>
+    <div class="status error" id="gateError"></div>
+  </div>
+</div>
+
+<div class="wrap hidden" id="app">
+  <h1>🎨 Mi Generador IA</h1>
+  <div class="sub">Illustrious XL vía Replicate · Uso personal</div>
+
+  <div class="panel">
+    <div class="energy-label">
+      <span>Energía disponible</span>
+      <span id="energyText">300 / 300</span>
+    </div>
+    <div class="energy-bar-bg"><div class="energy-bar-fill" id="energyFill" style="width:100%"></div></div>
+    <small class="hint">Se regenera a 300 cada 24hs. Costo: 6 energía por imagen.</small>
+  </div>
+
+  <div class="panel">
+    <label>Prompt</label>
+    <textarea id="prompt" placeholder="Describí la imagen que querés generar..."></textarea>
+
+    <label>Negative prompt</label>
+    <textarea id="negativePrompt" placeholder="Lo que NO querés en la imagen...">low quality, bad anatomy, worst quality, blurry</textarea>
+
+    <label>LoRA (opcional)</label>
+    <input type="text" id="loraWeights" placeholder="URL de Civitai, HuggingFace o Replicate (owner/model)" />
+    <small class="hint">Ej: civitai.com/models/12345 — dejalo vacío si no usás LoRA.</small>
+
+    <div class="row">
+      <div>
+        <label>Fuerza del LoRA</label>
+        <input type="number" id="loraScale" value="1" step="0.1" min="-1" max="3" />
+      </div>
+      <div>
+        <label>Cantidad de imágenes</label>
+        <input type="number" id="numOutputs" value="1" min="1" max="4" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>Formato</label>
+        <select id="aspectRatio">
+          <option value="1:1">Cuadrado (1:1)</option>
+          <option value="3:4">Retrato (3:4)</option>
+          <option value="4:3">Paisaje (4:3)</option>
+          <option value="9:16">Vertical (9:16)</option>
+          <option value="16:9">Horizontal (16:9)</option>
+        </select>
+      </div>
+      <div>
+        <label>Pasos de inferencia</label>
+        <input type="number" id="steps" value="28" min="1" max="50" />
+      </div>
+    </div>
+
+    <label>Imagen de referencia (opcional, img2img)</label>
+    <div class="file-drop" id="fileDrop">Tocá para subir una imagen</div>
+    <input type="file" id="refImgInput" accept="image/*" class="hidden" />
+    <img id="refImgPreview" class="hidden" />
+    <button id="clearRefImg" class="hidden" style="background:var(--border); margin-top:6px;">Quitar imagen</button>
+
+    <button id="generateBtn">Generar</button>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="panel hidden" id="resultsPanel">
+    <label style="margin-top:0">Resultado</label>
+    <div class="thumb-row" id="thumbRow"></div>
+  </div>
+
+  <div class="sub" style="margin-top:20px; font-size:0.75rem;">
+    Config: editá WORKER_URL en el código si cambiás de Worker.
+  </div>
+</div>
+
+<script>
+// ======================================================
+// CONFIGURACIÓN — EDITÁ ESTO
+// ======================================================
+const WORKER_URL = "https://TU-WORKER.TU-USUARIO.workers.dev"; // <-- Reemplazar con tu URL de Cloudflare Worker
+// ======================================================
+
+const DAILY_ENERGY = 300;
+const COST_PER_IMAGE = 6;
+
+// ---------- Gate de acceso ----------
+const gate = document.getElementById('gate');
+const app = document.getElementById('app');
+const accessKeyInput = document.getElementById('accessKeyInput');
+const unlockBtn = document.getElementById('unlockBtn');
+const gateError = document.getElementById('gateError');
+
+function tryUnlock() {
+  const key = accessKeyInput.value.trim();
+  if (!key) {
+    gateError.textContent = "Ingresá una clave.";
+    return;
+  }
+  sessionStorage.setItem('accessKey', key);
+  gate.classList.add('hidden');
+  app.classList.remove('hidden');
+}
+unlockBtn.addEventListener('click', tryUnlock);
+accessKeyInput.addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(); });
+
+// Si ya habia una clave guardada en esta sesion, saltamos el gate visualmente
+// (la validacion real pasa igual en el Worker con cada pedido)
+if (sessionStorage.getItem('accessKey')) {
+  gate.classList.add('hidden');
+  app.classList.remove('hidden');
+}
+
+// ---------- Sistema de energía (localStorage, 24hs) ----------
+function getEnergyState() {
+  const raw = localStorage.getItem('energyState');
+  const now = Date.now();
+  if (!raw) {
+    const fresh = { energy: DAILY_ENERGY, lastReset: now };
+    localStorage.setItem('energyState', JSON.stringify(fresh));
+    return fresh;
+  }
+  const state = JSON.parse(raw);
+  const hoursPassed = (now - state.lastReset) / (1000 * 60 * 60);
+  if (hoursPassed >= 24) {
+    const fresh = { energy: DAILY_ENERGY, lastReset: now };
+    localStorage.setItem('energyState', JSON.stringify(fresh));
+    return fresh;
+  }
+  return state;
+}
+
+function spendEnergy(amount) {
+  const state = getEnergyState();
+  state.energy = Math.max(0, state.energy - amount);
+  localStorage.setItem('energyState', JSON.stringify(state));
+  renderEnergy();
+}
+
+function renderEnergy() {
+  const state = getEnergyState();
+  document.getElementById('energyText').textContent = `${state.energy} / ${DAILY_ENERGY}`;
+  document.getElementById('energyFill').style.width = `${(state.energy / DAILY_ENERGY) * 100}%`;
+}
+renderEnergy();
+
+// ---------- Imagen de referencia ----------
+let refImageDataUrl = null;
+const fileDrop = document.getElementById('fileDrop');
+const refImgInput = document.getElementById('refImgInput');
+const refImgPreview = document.getElementById('refImgPreview');
+const clearRefImgBtn = document.getElementById('clearRefImg');
+
+fileDrop.addEventListener('click', () => refImgInput.click());
+refImgInput.addEventListener('change', () => {
+  const file = refImgInput.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    refImageDataUrl = reader.result;
+    refImgPreview.src = refImageDataUrl;
+    refImgPreview.classList.remove('hidden');
+    clearRefImgBtn.classList.remove('hidden');
+    fileDrop.textContent = file.name;
+  };
+  reader.readAsDataURL(file);
+});
+clearRefImgBtn.addEventListener('click', () => {
+  refImageDataUrl = null;
+  refImgInput.value = '';
+  refImgPreview.classList.add('hidden');
+  clearRefImgBtn.classList.add('hidden');
+  fileDrop.textContent = 'Tocá para subir una imagen';
+});
+
+// ---------- Generación ----------
+const generateBtn = document.getElementById('generateBtn');
+const statusEl = document.getElementById('status');
+const resultsPanel = document.getElementById('resultsPanel');
+const thumbRow = document.getElementById('thumbRow');
+
+function setStatus(msg, isError) {
+  statusEl.textContent = msg;
+  statusEl.className = 'status' + (isError ? ' error' : '');
+}
+
+generateBtn.addEventListener('click', async () => {
+  const prompt = document.getElementById('prompt').value.trim();
+  if (!prompt) { setStatus('Escribí un prompt primero.', true); return; }
+
+  const numOutputs = parseInt(document.getElementById('numOutputs').value) || 1;
+  const cost = numOutputs * COST_PER_IMAGE;
+  const state = getEnergyState();
+
+  if (state.energy < cost) {
+    setStatus(`No te alcanza la energía (necesitás ${cost}, tenés ${state.energy}).`, true);
+    return;
+  }
+
+  const accessKey = sessionStorage.getItem('accessKey') || '';
+  const payload = {
+    accessKey,
+    prompt,
+    negative_prompt: document.getElementById('negativePrompt').value,
+    lora_weights: document.getElementById('loraWeights').value || undefined,
+    lora_scale: parseFloat(document.getElementById('loraScale').value) || 1,
+    num_outputs: numOutputs,
+    aspect_ratio: document.getElementById('aspectRatio').value,
+    num_inference_steps: parseInt(document.getElementById('steps').value) || 28,
+    image: refImageDataUrl || undefined
+  };
+
+  generateBtn.disabled = true;
+  setStatus('Generando... esto puede tardar 20-60 segundos.');
+  resultsPanel.classList.add('hidden');
+  thumbRow.innerHTML = '';
+
+  try {
+    const res = await fetch(WORKER_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (res.status === 401) {
+      setStatus('Clave de acceso incorrecta. Recargá la página e ingresá de nuevo.', true);
+      sessionStorage.removeItem('accessKey');
+      generateBtn.disabled = false;
+      return;
+    }
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(errText || `Error ${res.status}`);
+    }
+
+    const data = await res.json();
+    const images = Array.isArray(data.output) ? data.output : [data.output];
+
+    images.forEach(url => {
+      const img = document.createElement('img');
+      img.src = url;
+      thumbRow.appendChild(img);
+    });
+    resultsPanel.classList.remove('hidden');
+    spendEnergy(cost);
+    setStatus(`Listo. Energía restante: ${getEnergyState().energy}.`);
+  } catch (err) {
+    setStatus('Error generando la imagen: ' + err.message, true);
+  } finally {
+    generateBtn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
